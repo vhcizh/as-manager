@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.as_manager.mapper.AsMapper">
+
+    <select id="selectAsList" resultType="com.example.as_manager.dto.AsReceiptDto">
+        SELECT
+        r.receipt_id,
+        r.customer_name,
+        r.customer_phone,
+        r.symptom,
+        r.status,
+        r.created_at,
+        r.completed_at,
+        u.user_name AS engineer_name,
+        (
+            SELECT GROUP_CONCAT(CONCAT(p.product_name, '(', pu.quantity, ')') SEPARATOR ', ')
+            FROM TB_AS_PART_USE pu
+            JOIN TB_PRODUCT p ON pu.product_id = p.product_id
+            WHERE pu.receipt_id = r.receipt_id
+        ) AS used_material_summary
+
+        FROM TB_AS_RECEIPT r
+        LEFT JOIN TB_USER u ON r.engineer_id = u.user_id
+
+        <where>
+            <if test="startDate != null and startDate != ''">
+                AND DATE(r.created_at) >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND DATE(r.created_at) &lt;= #{endDate}
+            </if>
+
+            <if test="searchStatus != null and searchStatus != '' and searchStatus != 'all'">
+                AND r.status = #{searchStatus}
+            </if>
+
+            <if test="keyword != null and keyword != ''">
+                <choose>
+                    <when test="searchType == 'name'">AND r.customer_name LIKE CONCAT('%', #{keyword}, '%')</when>
+                    <when test="searchType == 'phone'">AND r.customer_phone LIKE CONCAT('%', #{keyword}, '%')</when>
+                    <when test="searchType == 'engineer'">AND u.user_name LIKE CONCAT('%', #{keyword}, '%')</when>
+                    <otherwise>
+                        AND (
+                            r.symptom LIKE CONCAT('%', #{keyword}, '%')
+                            OR r.customer_name LIKE CONCAT('%', #{keyword}, '%')
+                            OR r.customer_phone LIKE CONCAT('%', #{keyword}, '%')
+                            OR u.user_name LIKE CONCAT('%', #{keyword}, '%')
+                        )
+                    </otherwise>
+                </choose>
+            </if>
+
+            <if test="searchMaterial != null and searchMaterial != ''">
+                AND EXISTS (
+                    SELECT 1
+                    FROM TB_AS_PART_USE pu
+                    JOIN TB_PRODUCT p ON pu.product_id = p.product_id
+                    WHERE pu.receipt_id = r.receipt_id
+                    AND p.product_name LIKE CONCAT('%', #{searchMaterial}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY r.created_at DESC
+        LIMIT 100
+    </select>
+
+    <select id="selectAsListForExcel" resultType="com.example.as_manager.dto.AsReceiptDto">
+        SELECT
+        r.receipt_id,
+        r.customer_name,
+        r.customer_phone,
+        r.symptom,
+        r.status,
+        r.created_at,
+        r.completed_at,
+        u.user_name AS engineer_name,
+        (
+        SELECT GROUP_CONCAT(CONCAT(p.product_name, '(', pu.quantity, ')') SEPARATOR ', ')
+        FROM TB_AS_PART_USE pu
+        JOIN TB_PRODUCT p ON pu.product_id = p.product_id
+        WHERE pu.receipt_id = r.receipt_id
+        ) AS used_material_summary
+
+        FROM TB_AS_RECEIPT r
+        LEFT JOIN TB_USER u ON r.engineer_id = u.user_id
+
+        <where>
+            <if test="startDate != null and startDate != ''">
+                AND DATE(r.created_at) >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND DATE(r.created_at) &lt;= #{endDate}
+            </if>
+
+            <if test="searchStatus != null and searchStatus != '' and searchStatus != 'all'">
+                AND r.status = #{searchStatus}
+            </if>
+
+            <if test="keyword != null and keyword != ''">
+                <choose>
+                    <when test="searchType == 'name'">AND r.customer_name LIKE CONCAT('%', #{keyword}, '%')</when>
+                    <when test="searchType == 'phone'">AND r.customer_phone LIKE CONCAT('%', #{keyword}, '%')</when>
+                    <when test="searchType == 'engineer'">AND u.user_name LIKE CONCAT('%', #{keyword}, '%')</when>
+                    <otherwise>
+                        AND (
+                            r.symptom LIKE CONCAT('%', #{keyword}, '%')
+                            OR r.customer_name LIKE CONCAT('%', #{keyword}, '%')
+                            OR r.customer_phone LIKE CONCAT('%', #{keyword}, '%')
+                            OR u.user_name LIKE CONCAT('%', #{keyword}, '%')
+                        )
+                    </otherwise>
+                </choose>
+            </if>
+
+            <if test="searchMaterial != null and searchMaterial != ''">
+                AND EXISTS (
+                    SELECT 1
+                    FROM TB_AS_PART_USE pu
+                    JOIN TB_PRODUCT p ON pu.product_id = p.product_id
+                    WHERE pu.receipt_id = r.receipt_id
+                    AND p.product_name LIKE CONCAT('%', #{searchMaterial}, '%')
+                )
+            </if>
+        </where>
+    </select>
+
+    <select id="selectAsDetail" resultType="com.example.as_manager.dto.AsReceiptDto">
+        SELECT
+            r.*, u.user_name as engineer_name
+        FROM TB_AS_RECEIPT r
+                 LEFT JOIN TB_USER u ON r.engineer_id = u.user_id
+        WHERE r.receipt_id = #{receiptId}
+    </select>
+
+    <select id="selectProductList" resultType="com.example.as_manager.dto.ProductDto">
+        SELECT
+            product_id,
+            product_name,
+            category
+        FROM TB_PRODUCT
+        ORDER BY category, product_name
+    </select>
+
+    <select id="selectUsedLogs" resultType="com.example.as_manager.dto.AsReceiptDto$UsedLog">
+        SELECT
+            P.product_name AS productName,
+            U.quantity     AS quantity
+        FROM TB_AS_PART_USE U
+                 JOIN TB_PRODUCT P ON U.product_id = P.product_id
+        WHERE U.receipt_id = #{receiptId}
+    </select>
+
+    <update id="updateAsProcess">
+        UPDATE TB_AS_RECEIPT
+        SET
+        status = #{status},
+        action_report = #{actionReport},
+        completed_at = NOW()
+        WHERE receipt_id = #{receiptId}
+    </update>
+
+    <update id="useMaterial" statementType="CALLABLE">
+        { CALL SP_USE_MATERIAL(#{receiptId}, #{productId}, #{quantity}) }
+    </update>
+
+    <select id="selectTargetCustomers" resultType="com.example.as_manager.dto.TargetCustomerDto">
+        SELECT
+            r.customer_name,
+            r.customer_phone,
+            r.symptom,
+            p.product_name,
+            r.completed_at
+        FROM TB_AS_RECEIPT r
+                 JOIN TB_AS_PART_USE u ON r.receipt_id = u.receipt_id
+                 JOIN TB_PRODUCT p ON u.product_id = p.product_id
+        WHERE
+            r.status = '완료'
+          AND (p.product_name LIKE '%밸브%' OR p.product_name LIKE '%육각%')
+        ORDER BY r.completed_at DESC
+    </select>
+
+</mapper>

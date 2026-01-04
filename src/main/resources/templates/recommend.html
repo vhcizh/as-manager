@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>자재 발주 추천</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/as/list">🛠️ AS Manager</a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link" href="/as/list">📋 접수 현황</a></li>
+                <li class="nav-item"><a class="nav-link active fw-bold" href="/material/recommend">📉 자재 추천</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h4 class="fw-bold mb-3">📉 스마트 자재 발주 추천</h4>
+
+    <div class="alert alert-primary shadow-sm border-0 mb-4">
+        💡 <strong>최근 3개월 데이터</strong>를 기반으로 재고 소진 시점을 예측한 결과입니다.
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0 text-center align-middle">
+                <thead class="table-dark"> <tr>
+                    <th>순위</th>
+                    <th>부품명</th>
+                    <th>현재 재고</th>
+                    <th>월 평균 사용량</th>
+                    <th>보유 가능 기간</th>
+                    <th>상태 (Action)</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item, stat : ${list}">
+                    <td th:text="${stat.count}">1</td>
+                    <td th:text="${item.productName}" class="text-start fw-bold">부품명</td>
+                    <td th:text="${#numbers.formatInteger(item.stockCnt, 1, 'COMMA') + '개'}">100개</td>
+                    <td th:text="${item.avgMonthUsage + '개 / 월'}">30.5개 / 월</td>
+                    <td th:text="${item.stockCoverage + '개월'}" class="fw-bold">0.5개월</td>
+                    <td>
+                            <span class="badge rounded-pill"
+                                  th:classappend="${item.status == '발주급구'} ? 'text-bg-danger' :
+                                                 (${item.status == '재고부족'} ? 'text-bg-warning' : 'text-bg-success')"
+                                  th:text="${item.status}">상태</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

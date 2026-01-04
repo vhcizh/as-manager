@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.as_manager.mapper.MaterialMapper">
+
+    <select id="selectMaterialRecommend" resultType="com.example.as_manager.dto.MaterialRecommendDto">
+        SELECT
+            P.product_id,
+            P.product_name,
+            P.stock_cnt,
+            ROUND(IFNULL(U.avg_month_usage, 0), 1) AS avg_month_usage,
+
+            ROUND(P.stock_cnt / NULLIF(U.avg_month_usage, 0), 2) AS stock_coverage,
+
+            CASE
+                WHEN (P.stock_cnt / NULLIF(U.avg_month_usage, 0)) &lt; 1.0 THEN '발주급구' WHEN (P.stock_cnt / NULLIF(U.avg_month_usage, 0)) &lt; 2.0 THEN '재고부족' ELSE '양호'
+                END AS status
+        FROM
+            TB_PRODUCT P
+                LEFT JOIN
+            (
+                SELECT
+                    PU.product_id,
+                    SUM(PU.quantity) / 3 AS avg_month_usage
+                FROM
+                    TB_AS_PART_USE PU
+                        JOIN
+                    TB_AS_RECEIPT R ON PU.receipt_id = R.receipt_id
+                WHERE
+                    R.created_at >= DATE_SUB(NOW(), INTERVAL 3 MONTH)
+                GROUP BY
+                    PU.product_id
+            ) U ON P.product_id = U.product_id
+
+        WHERE U.avg_month_usage > 0
+        ORDER BY stock_coverage ASC
+    </select>
+
+</mapper>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>AS 상세 정보</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/as/list">🛠️ AS Manager</a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link" href="/as/list">📋 접수 현황</a></li>
+                <li class="nav-item"><a class="nav-link" href="/material/recommend">📉 자재 추천</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="fw-bold m-0">🛠️ AS 상세 내역</h4>
+        <a href="/as/list" class="btn btn-outline-secondary fw-bold">
+            ⬅ 목록으로 돌아가기
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-5 mb-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-dark text-white fw-bold">접수 정보 (No. <span th:text="${info.receiptId}"></span>)</div>
+                <div class="card-body">
+                    <table class="table table-borderless mb-0">
+                        <tr><th class="text-muted w-25">고객명</th><td class="fw-bold" th:text="${info.customerName}"></td></tr>
+                        <tr><th class="text-muted">연락처</th><td th:text="${info.customerPhone}"></td></tr>
+                        <tr><th class="text-muted">증상</th><td th:text="${info.symptom}"></td></tr>
+                        <tr><td colspan="2"><hr class="my-2"></td></tr>
+                        <tr><th class="text-muted">담당기사</th><td th:text="${info.engineerName}"></td></tr>
+                        <tr><th class="text-muted">접수일시</th><td th:text="${#temporals.format(info.createdAt, 'yyyy-MM-dd HH:mm')}"></td></tr>
+                        <tr>
+                            <th class="text-muted">현재상태</th>
+                            <td>
+                                <span class="badge fs-6"
+                                      th:classappend="${info.status == '완료'} ? 'text-bg-success' :
+                                                     (${info.status == '접수'} ? 'text-bg-warning' :
+                                                     (${info.status == '취소'} ? 'text-bg-danger' : 'text-bg-secondary'))"
+                                      th:text="${info.status}"></span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7 mb-4">
+
+            <div th:if="${info.status == '완료' or info.status == '취소'}" class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-success text-white fw-bold">✅ 처리 결과 리포트</div>
+                <div class="card-body">
+                    <h6 class="fw-bold text-success">📝 조치 내용</h6>
+                    <div class="p-3 bg-light rounded border mb-4"
+                         style="white-space: pre-wrap;"
+                         th:text="${info.actionReport ?: '작성된 내용이 없습니다.'}">
+                    </div>
+
+                    <h6 class="fw-bold text-primary">🔩 사용 자재 내역</h6>
+
+                    <div class="border rounded">
+                        <ul class="list-group list-group-flush" th:if="${not #lists.isEmpty(info.usedLogs)}">
+                            <li class="list-group-item d-flex justify-content-between align-items-center" th:each="log : ${info.usedLogs}">
+                                <span th:text="${log.productName}"></span>
+                                <span class="badge bg-primary rounded-pill" th:text="${log.quantity + '개'}"></span>
+                            </li>
+                        </ul>
+                        <div th:if="${#lists.isEmpty(info.usedLogs)}" class="text-muted small text-center py-3 bg-white rounded">
+                            사용된 자재가 없습니다.
+                        </div>
+                    </div>
+
+                    <p class="text-end text-muted small mt-3 mb-0">최종 처리일시: <span th:text="${#temporals.format(info.completedAt, 'yyyy-MM-dd HH:mm')}"></span></p>
+                </div>
+            </div>
+
+            <div th:if="${info.status != '완료' and info.status != '취소'}" class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-primary text-white fw-bold">✏️ 처리 결과 입력</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">처리 상태</label>
+                        <select id="statusSelect" class="form-select" onchange="toggleMaterialSection()">
+                            <option value="완료">수리 완료</option>
+                            <option value="보류">보류</option>
+                            <option value="취소">취소</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">조치 내용</label>
+                        <textarea id="actionReport" class="form-control" rows="5"
+                                  th:text="${info.actionReport}"
+                                  placeholder="조치 내용이나 사유를 입력하세요."></textarea>
+                    </div>
+
+                    <div id="materialSection" class="mb-3 p-3 bg-light rounded border">
+                        <div class="d-flex justify-content-between mb-2">
+                            <label class="form-label fw-bold m-0">사용 자재 목록</label>
+                            <button type="button" class="btn btn-sm btn-outline-primary bg-white" onclick="addMaterialRow()">+ 추가</button>
+                        </div>
+                        <div id="material-list"></div>
+                    </div>
+
+                    <button type="button" class="btn btn-dark w-100 py-2 fw-bold" onclick="submitProcess()">저장하기</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<select id="hiddenProductList" style="display:none;">
+    <option value="">부품 선택</option>
+    <th:block th:each="prod : ${products}">
+        <option th:value="${prod.productId}" th:text="${prod.productName}"></option>
+    </th:block>
+</select>
+
+<script th:inline="javascript">
+    window.onload = function() { toggleMaterialSection(); };
+
+    function toggleMaterialSection() {
+        const status = document.getElementById('statusSelect');
+        const section = document.getElementById('materialSection');
+        if (status && section) {
+            section.style.display = (status.value === '완료') ? 'block' : 'none';
+        }
+    }
+
+    function addMaterialRow() {
+        const options = document.getElementById('hiddenProductList').innerHTML;
+        const div = document.createElement('div');
+        div.className = 'input-group mb-2 material-row';
+        div.innerHTML = `
+            <select class="form-select form-select-sm product-select">${options}</select>
+            <input type="number" class="form-control form-control-sm quantity-input" value="1" min="1" style="max-width: 70px;">
+            <button class="btn btn-outline-danger btn-sm" onclick="this.parentElement.remove()">X</button>
+        `;
+        document.getElementById('material-list').appendChild(div);
+    }
+
+    function submitProcess() {
+        if (!confirm('저장하시겠습니까?')) return;
+        const status = document.getElementById('statusSelect').value;
+        const report = document.getElementById('actionReport').value;
+        const receiptId = [[${info.receiptId}]];
+        const items = [];
+
+        if (status === '완료') {
+            document.querySelectorAll('.material-row').forEach(row => {
+                const pid = row.querySelector('.product-select').value;
+                const qty = row.querySelector('.quantity-input').value;
+                if(pid && qty) items.push({ productId: parseInt(pid), quantity: parseInt(qty) });
+            });
+        }
+
+        fetch('/as/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ receiptId: receiptId, status: status, actionReport: report, items: items })
+        }).then(res => res.text()).then(msg => {
+            if(msg === 'ok') { alert('처리되었습니다.'); location.reload(); }
+            else { alert('오류가 발생했습니다.'); }
+        });
+    }
+</script>
+</body>
+</html>

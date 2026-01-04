@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>AS 접수 현황</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .clickable-row { cursor: pointer; }
+        .clickable-row:hover { background-color: #f1f3f5 !important; } /* 호버 색상 통일 */
+    </style>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/as/list">🛠️ AS Manager</a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link active fw-bold" href="/as/list">📋 접수 현황</a></li>
+                <li class="nav-item"><a class="nav-link" href="/material/recommend">📉 자재 추천</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h4 class="fw-bold mb-3">📋 AS 접수 목록</h4>
+
+    <form action="/as/list" method="get" class="card p-4 mb-4 shadow-sm border-0">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label fw-bold small text-muted">📅 기간 (시작)</label>
+                <input type="date" name="startDate" class="form-control" th:value="${search.startDate}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold small text-muted">📅 기간 (종료)</label>
+                <input type="date" name="endDate" class="form-control" th:value="${search.endDate}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold small text-muted">🚦 상태</label>
+                <select name="searchStatus" class="form-select">
+                    <option value="all" th:selected="${search.searchStatus == 'all'}">전체</option>
+                    <option value="접수" th:selected="${search.searchStatus == '접수'}">접수</option>
+                    <option value="완료" th:selected="${search.searchStatus == '완료'}">완료</option>
+                    <option value="보류" th:selected="${search.searchStatus == '보류'}">보류</option>
+                    <option value="취소" th:selected="${search.searchStatus == '취소'}">취소</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold small text-muted">🔩 자재명</label>
+                <input type="text" name="searchMaterial" class="form-control" placeholder="예: 밸브" th:value="${search.searchMaterial}">
+            </div>
+
+            <div class="col-md-2">
+                <select name="searchType" class="form-select">
+                    <option value="all" th:selected="${search.searchType == 'all'}">통합검색</option>
+                    <option value="name" th:selected="${search.searchType == 'name'}">고객명</option>
+                    <option value="phone" th:selected="${search.searchType == 'phone'}">연락처</option>
+                    <option value="engineer" th:selected="${search.searchType == 'engineer'}">기사명</option>
+                </select>
+            </div>
+            <div class="col-md-8">
+                <input type="text" name="keyword" class="form-control" placeholder="검색어 입력" th:value="${search.keyword}">
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-dark fw-bold">🔍 조회</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="d-flex justify-content-end mb-2">
+        <button type="button" class="btn btn-success fw-bold" onclick="openExcelModal()">
+            📥 엑셀 다운로드
+        </button>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0 text-center align-middle">
+                <thead class="table-dark"> <tr>
+                    <th>No</th>
+                    <th>접수일</th>
+                    <th>고객명</th>
+                    <th>연락처</th>
+                    <th class="w-25">증상</th>
+                    <th>사용 자재</th>
+                    <th>담당기사</th>
+                    <th>상태</th>
+                    <th>처리일시</th>
+                </tr>
+                </thead>
+
+                <tbody>
+                <tr th:each="item : ${list}"
+                    th:onclick="'location.href=\'/as/detail?id=' + ${item.receiptId} + '\''"
+                    class="clickable-row">
+                    <td th:text="${item.receiptId}">1</td>
+                    <td th:text="${#temporals.format(item.createdAt, 'MM-dd HH:mm')}"></td>
+                    <td th:text="${item.customerName}" class="fw-bold"></td>
+                    <td th:text="${item.customerPhone}"></td>
+                    <td th:text="${item.symptom}" class="text-start text-truncate" style="max-width: 150px;"></td>
+                    <td class="text-start text-truncate" style="max-width: 200px;"
+                        th:text="${item.usedMaterialSummary ?: '-'}">
+                        구동기(1), 밸브(2)
+                    </td>
+                    <td th:text="${item.engineerName}"></td>
+                    <td>
+                            <span class="badge rounded-pill"
+                                  th:classappend="${item.status == '완료'} ? 'text-bg-success' :
+                                                 (${item.status == '접수'} ? 'text-bg-warning' :
+                                                 (${item.status == '취소'} ? 'text-bg-danger' : 'text-bg-secondary'))"
+                                  th:text="${item.status}">접수</span>
+                    </td>
+                    <td th:text="${item.completedAt != null ? #temporals.format(item.completedAt, 'MM-dd HH:mm') : '-'}">-</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="excelModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">📥 엑셀 추출 옵션</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/as/excel/download" method="post" id="excelForm">
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">현재 검색 조건으로 엑셀 파일을 생성합니다.<br>포함할 항목을 선택해주세요.</p>
+
+                    <input type="hidden" name="startDate" id="ex_startDate">
+                    <input type="hidden" name="endDate" id="ex_endDate">
+                    <input type="hidden" name="searchStatus" id="ex_searchStatus">
+                    <input type="hidden" name="searchMaterial" id="ex_searchMaterial">
+                    <input type="hidden" name="searchType" id="ex_searchType">
+                    <input type="hidden" name="keyword" id="ex_keyword">
+
+                    <div class="row g-2">
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="receiptId" checked> 접수번호</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="createdAt" checked> 접수일시</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="customerName" checked> 고객명</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="customerPhone" checked> 연락처</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="symptom" checked> 증상</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="status" checked> 상태</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="engineerName" checked> 담당기사</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="completedAt" checked> 처리일시</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="actionReport" checked> 조치내용</label></div>
+                        <div class="col-6"><label><input type="checkbox" name="columns" value="usedMaterialSummary" checked> 사용자재</label></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+                    <button type="submit" class="btn btn-success">다운로드 시작</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 엑셀 모달 열 때, 현재 검색 조건을 폼에 복사하는 함수
+    function openExcelModal() {
+        // 1. 검색창의 값들을 가져옴
+        document.getElementById('ex_startDate').value = document.querySelector('input[name="startDate"]').value;
+        document.getElementById('ex_endDate').value = document.querySelector('input[name="endDate"]').value;
+        document.getElementById('ex_searchStatus').value = document.querySelector('select[name="searchStatus"]').value;
+        document.getElementById('ex_searchMaterial').value = document.querySelector('input[name="searchMaterial"]').value;
+        document.getElementById('ex_searchType').value = document.querySelector('select[name="searchType"]').value;
+        document.getElementById('ex_keyword').value = document.querySelector('input[name="keyword"]').value;
+
+        // 2. 모달 띄움
+        new bootstrap.Modal(document.getElementById('excelModal')).show();
+    }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
